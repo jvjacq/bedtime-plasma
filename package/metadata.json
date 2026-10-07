@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "jvjacq"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Bedtime mode: greyscale screen and muted audio on a daily schedule",
+        "Icon": "weather-clear-night",
+        "Id": "com.jvjacq.bedtime",
+        "License": "GPL-2.0+",
+        "Name": "Bedtime",
+        "Version": "1",
+        "Website": "https://github.com/jvjacq/bedtime-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Bedtime mode: switch on/off at the scheduled start and end
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/bedtime tick

@@ -1,0 +1,10 @@
+[Unit]
+Description=Bedtime mode: apply the schedule at login
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/bedtime auto
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Bedtime mode: greyscale screen + mute audio, on a daily schedule.
+#   bedtime on | off          switch now (schedule takes over again at the next start/end)
+#   bedtime auto              apply whatever the schedule says right now (used at login)
+#   bedtime tick              run every minute by bedtime.timer; acts only at start/end
+#   bedtime schedule on|off   enable/disable the daily schedule
+#   bedtime times HH:MM HH:MM set start and end
+#   bedtime status [--json]
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}/bedtime.conf
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/bedtime-phase
+
+START=22:00
+END=06:00
+SCHEDULE=on
+[[ -f $CONF ]] && source "$CONF"
+
+save_conf() {
+    printf 'START=%s\nEND=%s\nSCHEDULE=%s\n' "$START" "$END" "$SCHEDULE" > "$CONF"
+}
+
+effects() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@" >/dev/null; }
+
+greyscale() {  # greyscale on|off, via KWin's colour correction effect (mode 3 = "All (greyscale mode)")
+    local enable=false; [[ $1 == on ]] && enable=true
+    kwriteconfig6 --file kwinrc --group Effect-colorblindnesscorrection --key Mode 3
+    kwriteconfig6 --file kwinrc --group Effect-colorblindnesscorrection --key Intensity 1.0
+    kwriteconfig6 --file kwinrc --group Plugins --key colorblindnesscorrectionEnabled $enable
+    if [[ $enable == true ]]; then
+        effects unloadEffect s colorblindnesscorrection
+        effects loadEffect s colorblindnesscorrection
+        # KWin caches the effect's settings; without this it keeps the old colour-blind mode
+        effects reconfigureEffect s colorblindnesscorrection
+    else
+        effects unloadEffect s colorblindnesscorrection
+    fi
+}
+
+is_active() {
+    busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s colorblindnesscorrection 2>/dev/null | grep -q true
+}
+
+in_bedtime() {  # true if the current time is within START..END (wraps past midnight)
+    local now=$(date +%H%M) s=${START/:/} e=${END/:/}
+    if ((10#$s < 10#$e)); then ((10#$now >= 10#$s && 10#$now < 10#$e))
+    else ((10#$now >= 10#$s || 10#$now < 10#$e)); fi
+}
+
+valid_time() { [[ $1 =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; }
+
+case ${1:-status} in
+    on)  greyscale on; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0 ;;
+    off) greyscale off ;;
+    auto)
+        [[ $SCHEDULE == on ]] || exit 0
+        if in_bedtime; then phase=on; else phase=off; fi
+        "$0" $phase; echo $phase > "$STATE" ;;
+    tick)
+        [[ $SCHEDULE == on ]] || exit 0
+        if in_bedtime; then phase=on; else phase=off; fi
+        # Only act when the phase changes, so manual on/off sticks until the next start/end
+        [[ $(cat "$STATE" 2>/dev/null) == "$phase" ]] && exit 0
+        "$0" $phase; echo $phase > "$STATE" ;;
+    schedule)
+        [[ $2 == on || $2 == off ]] || { echo "usage: bedtime schedule on|off" >&2; exit 1; }
+        SCHEDULE=$2; save_conf
+        rm -f "$STATE" ;;  # re-evaluate on the next tick
+    times)
+        valid_time "$2" && valid_time "$3" || { echo "usage: bedtime times HH:MM HH:MM" >&2; exit 1; }
+        START=$2; END=$3; save_conf
+        rm -f "$STATE" ;;
+    status)
+        active=false; is_active && active=true
+        hours=false; in_bedtime && hours=true
+        if [[ $2 == --json ]]; then
+            printf '{"active":%s,"schedule":%s,"start":"%s","end":"%s","inHours":%s}\n' \
+                $active "$([[ $SCHEDULE == on ]] && echo true || echo false)" "$START" "$END" $hours
+        else
+            echo "Bedtime mode: $([[ $active == true ]] && echo on || echo off)"
+            echo "Schedule: $SCHEDULE ($START–$END)"
+            wpctl get-volume @DEFAULT_AUDIO_SINK@
+        fi ;;
+    *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

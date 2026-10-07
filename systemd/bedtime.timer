@@ -1,0 +1,10 @@
+[Unit]
+Description=Check bedtime schedule every minute
+
+[Timer]
+Unit=bedtime-tick.service
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
