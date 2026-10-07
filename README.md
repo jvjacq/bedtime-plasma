@@ -3,8 +3,8 @@
 A KDE Plasma 6 panel widget that winds the desktop down at night.
 
 At the scheduled start time (22:00 by default) the screen turns greyscale and
-the volume is set to 0%. At the end time (06:00 by default) colour comes back;
-the volume stays wherever you left it.
+the volume is set to 0%. At the end time (06:00 by default) colour comes back
+and the volume returns to what it was before bedtime.
 
 The panel icon is a moon, bright while bedtime mode is on and faded while it
 is off:

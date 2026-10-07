@@ -8,6 +8,7 @@
 #   bedtime status [--json]
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}/bedtime.conf
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/bedtime-phase
+SAVED_VOLUME=${XDG_STATE_HOME:-$HOME/.local/state}/bedtime-volume
 
 START=22:00
 END=06:00
@@ -45,11 +46,25 @@ in_bedtime() {  # true if the current time is within START..END (wraps past midn
     else ((10#$now >= 10#$s || 10#$now < 10#$e)); fi
 }
 
+mute() {  # remember the volume (unless already saved by an earlier "on"), then set it to 0
+    if [[ ! -s $SAVED_VOLUME ]]; then
+        mkdir -p "$(dirname "$SAVED_VOLUME")"
+        wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{print $2}' > "$SAVED_VOLUME"
+    fi
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0
+}
+
+unmute() {  # put back the volume saved by mute()
+    [[ -s $SAVED_VOLUME ]] || return 0
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ "$(cat "$SAVED_VOLUME")"
+    rm -f "$SAVED_VOLUME"
+}
+
 valid_time() { [[ $1 =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; }
 
 case ${1:-status} in
-    on)  greyscale on; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0 ;;
-    off) greyscale off ;;
+    on)  greyscale on; mute ;;
+    off) greyscale off; unmute ;;
     auto)
         [[ $SCHEDULE == on ]] || exit 0
         if in_bedtime; then phase=on; else phase=off; fi

@@ -125,7 +125,7 @@ PlasmoidItem {
                         font.bold: true
                     }
                     PlasmaComponents.Label {
-                        text: root.active ? i18n("Screen greyscale, volume set to 0%") : i18n("Normal colours")
+                        text: root.active ? i18n("Screen greyscale, volume at 0%") : i18n("Normal colours and volume")
                         opacity: 0.7
                     }
                 }
